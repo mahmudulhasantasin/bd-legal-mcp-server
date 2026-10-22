@@ -159,5 +159,8 @@ def verify_legal_citation(statute_act: str, cited_section: str) -> Dict[str, Any
     return {"valid": False, "reason": f"No authentic statutory record found for {cited_section} of {statute_act}.", "confidence": 0.0}
 
 if __name__ == "__main__":
-    # ✅ server ke SSE (HTTP) mode e run koro jate network theke access kora jay
-    mcp.run(transport="sse")
+
+    # Render er jonyo host 0.0.0.0 ebong dynamic PORT use korte hobe
+    import os
+    port = int(os.environ.get("PORT", 8000))
+    mcp.run(transport="sse", host="0.0.0.0", port=port)
