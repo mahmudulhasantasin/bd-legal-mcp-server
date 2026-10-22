@@ -1,4 +1,8 @@
-mcp[cli]
+# Purono:
+# mcp[cli]
+
+# Notun (requirements.txt):
+mcp[cli]<2
 qdrant-client
 tavily-python
 duckduckgo-search
