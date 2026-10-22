@@ -20,7 +20,13 @@ logger = logging.getLogger("legal_mcp_server")
 logging.basicConfig(level=logging.INFO)
 
 # ✅ Initialize FastMCP
-mcp = FastMCP("Bangladesh-Legal-MCP")
+import os
+
+# Render থেকে PORT নেবে, না পেলে ডিফল্ট 8000 ব্যবহার করবে
+RENDER_PORT = int(os.environ.get("PORT", 8000))
+
+# এখানেই host এবং port পাস করতে হবে
+mcp = FastMCP("Bangladesh-Legal-MCP", host="0.0.0.0", port=RENDER_PORT)
 
 # ✅ Load Environment Variables
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
@@ -159,8 +165,5 @@ def verify_legal_citation(statute_act: str, cited_section: str) -> Dict[str, Any
     return {"valid": False, "reason": f"No authentic statutory record found for {cited_section} of {statute_act}.", "confidence": 0.0}
 
 if __name__ == "__main__":
-
-    # Render er jonyo host 0.0.0.0 ebong dynamic PORT use korte hobe
-    import os
-    port = int(os.environ.get("PORT", 8000))
-    mcp.run(transport="sse", host="0.0.0.0", port=port)
+    # host/port আর এখানে দিতে হবে না, শুধু transport দিলেই হবে
+    mcp.run(transport="sse")
