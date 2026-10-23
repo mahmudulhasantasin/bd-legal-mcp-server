@@ -6,23 +6,42 @@ from typing import List, Dict, Any, Optional
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-load_dotenv() # Load .env file
+load_dotenv()
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from duckduckgo_search import DDGS
 from qdrant_client import QdrantClient, models
 from tavily import TavilyClient
 
-# Import local normalizer
 from legal_normalizer import resolve_act_robust, get_section_variants
 
 logger = logging.getLogger("legal_mcp_server")
 logging.basicConfig(level=logging.INFO)
 
-# ✅ Initialize FastMCP
-mcp = FastMCP("Bangladesh-Legal-MCP")
+# ✅ DNS Rebinding Protection allowlist setup
+# Render domain ta ekhane explicitly allow kora hoyeche
+security = TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=[
+        "bd-legal-mcp-server.onrender.com",
+        "localhost:*",
+        "127.0.0.1:*",
+        "0.0.0.0:*"
+    ],
+    allowed_origins=[
+        "https://bd-legal-mcp-server.onrender.com",
+        "http://localhost:*",
+        "http://127.0.0.1:*"
+    ]
+)
 
-# ✅ Load Environment Variables
+# ✅ Initialize FastMCP with security settings
+mcp = FastMCP(
+    "Bangladesh-Legal-MCP",
+    transport_security=security
+)
+
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 QDRANT_URL = os.getenv("QDRANT_URL")
 QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
@@ -33,10 +52,9 @@ if not QDRANT_URL or not QDRANT_API_KEY:
 
 _tavily_client = TavilyClient(api_key=TAVILY_API_KEY) if TAVILY_API_KEY else None
 
-# ✅ Direct Qdrant Client initialization
 qdrant_client = QdrantClient(
-    url=QDRANT_URL, 
-    api_key=QDRANT_API_KEY, 
+    url=QDRANT_URL,
+    api_key=QDRANT_API_KEY,
     cloud_inference=True
 )
 
@@ -100,7 +118,7 @@ async def search_live_bd_judgements(query: str, max_results: int = 4) -> List[Di
     if _tavily_client:
         t1_res = await asyncio.to_thread(_tavily_search_sync, clean_query, TIER1_DOMAINS, max_results)
         _add_results(t1_res, tier=1, source_name="Tavily/Gov")
-    
+
     if _tavily_client and len(merged) < max_results:
         t2_res = await asyncio.to_thread(_tavily_search_sync, clean_query, TIER2_DOMAINS, max_results)
         _add_results(t2_res, tier=2, source_name="Tavily/News")
@@ -115,7 +133,7 @@ async def search_live_bd_judgements(query: str, max_results: int = 4) -> List[Di
 @mcp.tool()
 def get_statute_by_section(act_name: str, section_number: str) -> Dict[str, Any]:
     """Directly retrieves the verbatim text of an exact statutory section from Qdrant."""
-    act_stored = resolve_act_robust(act_name) 
+    act_stored = resolve_act_robust(act_name)
     sec_variants = get_section_variants(section_number) or [section_number.strip()]
 
     must_conditions = [models.FieldCondition(key="metadata.section_norm", match=models.MatchAny(any=sec_variants))]
@@ -158,16 +176,11 @@ def verify_legal_citation(statute_act: str, cited_section: str) -> Dict[str, Any
         return {"valid": True, "act": lookup["act"], "section": lookup["section"], "title": lookup["title"], "confidence": 1.0}
     return {"valid": False, "reason": f"No authentic statutory record found for {cited_section} of {statute_act}.", "confidence": 0.0}
 
-
-# ✅ Ekdom Nicher Block ta thik kora hoyeche
 if __name__ == "__main__":
     import uvicorn
-    
-    # Render er dynamic port ber koro
     port = int(os.environ.get("PORT", 8000))
     
-    # Codex er jonno streamable-http app ber koro
-    app = mcp.streamable_http_app()
+    # Security settings app creation er somoy pass koro
+    app = mcp.streamable_http_app(transport_security=security)
     
-    # Uvicorn diye 0.0.0.0 e host koro
     uvicorn.run(app, host="0.0.0.0", port=port)
