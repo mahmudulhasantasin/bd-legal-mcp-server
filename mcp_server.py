@@ -20,7 +20,6 @@ logger = logging.getLogger("legal_mcp_server")
 logging.basicConfig(level=logging.INFO)
 
 # ✅ DNS Rebinding Protection allowlist setup
-# Render domain ta ekhane explicitly allow kora hoyeche
 security = TransportSecuritySettings(
     enable_dns_rebinding_protection=True,
     allowed_hosts=[
@@ -180,7 +179,7 @@ if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8000))
     
-    # Security settings app creation er somoy pass koro
-    app = mcp.streamable_http_app(transport_security=security)
+    # ✅ Ekhane kono argument pass korbo na, karon FastMCP constructor e already set kora ache
+    app = mcp.streamable_http_app()
     
     uvicorn.run(app, host="0.0.0.0", port=port)
