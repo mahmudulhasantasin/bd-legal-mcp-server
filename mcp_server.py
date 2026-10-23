@@ -164,6 +164,11 @@ def verify_legal_citation(statute_act: str, cited_section: str) -> Dict[str, Any
         return {"valid": True, "act": lookup["act"], "section": lookup["section"], "title": lookup["title"], "confidence": 1.0}
     return {"valid": False, "reason": f"No authentic statutory record found for {cited_section} of {statute_act}.", "confidence": 0.0}
 
-if __name__ == "__main__":
-    # host/port আর এখানে দিতে হবে না, শুধু transport দিলেই হবে
-    mcp.run(transport="sse")
+
+    if __name__ == "__main__":
+
+        import os
+        port = int(os.environ.get("PORT", 8000))
+    
+        # SSE এবং Streamable HTTP দুটোই সাপোর্ট করবে
+        mcp.run(transport="both", host="0.0.0.0", port=port) 
