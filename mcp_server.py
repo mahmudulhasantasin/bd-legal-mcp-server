@@ -20,13 +20,7 @@ logger = logging.getLogger("legal_mcp_server")
 logging.basicConfig(level=logging.INFO)
 
 # ✅ Initialize FastMCP
-import os
-
-# Render থেকে PORT নেবে, না পেলে ডিফল্ট 8000 ব্যবহার করবে
-RENDER_PORT = int(os.environ.get("PORT", 8000))
-
-# এখানেই host এবং port পাস করতে হবে
-mcp = FastMCP("Bangladesh-Legal-MCP", host="0.0.0.0", port=RENDER_PORT)
+mcp = FastMCP("Bangladesh-Legal-MCP")
 
 # ✅ Load Environment Variables
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
@@ -165,10 +159,15 @@ def verify_legal_citation(statute_act: str, cited_section: str) -> Dict[str, Any
     return {"valid": False, "reason": f"No authentic statutory record found for {cited_section} of {statute_act}.", "confidence": 0.0}
 
 
-    if __name__ == "__main__":
-
-        import os
-        port = int(os.environ.get("PORT", 8000))
+# ✅ Ekdom Nicher Block ta thik kora hoyeche
+if __name__ == "__main__":
+    import uvicorn
     
-        # SSE এবং Streamable HTTP দুটোই সাপোর্ট করবে
-        mcp.run(transport="both", host="0.0.0.0", port=port) 
+    # Render er dynamic port ber koro
+    port = int(os.environ.get("PORT", 8000))
+    
+    # Codex er jonno streamable-http app ber koro
+    app = mcp.streamable_http_app()
+    
+    # Uvicorn diye 0.0.0.0 e host koro
+    uvicorn.run(app, host="0.0.0.0", port=port)
