@@ -40,6 +40,12 @@ mcp = FastMCP(
     "Bangladesh-Legal-MCP",
     transport_security=security
 )
+from starlette.responses import JSONResponse
+
+# ✅ NEW: UptimeRobot-এর জন্য হালকা Health Check Endpoint
+@mcp.custom_route("/health", methods=["GET", "HEAD"])
+async def health_check(request):
+    return JSONResponse({"status": "ok", "service": "MCP Server"})
 
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 QDRANT_URL = os.getenv("QDRANT_URL")
