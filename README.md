@@ -10,7 +10,7 @@ This server acts as a bridge between AI models and a highly optimized Qdrant vec
 
 ## 🌐 Live Server URL
 > Once deployed, the live endpoint for the AI to connect will be available here:
-> `[https://your-render-app.onrender.com/sse](https://bd-legal-mcp-server.onrender.com/mcp)`
+>https://bd-legal-mcp-server.onrender.com/mcp
 
 ---
 
