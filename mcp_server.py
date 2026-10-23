@@ -42,7 +42,7 @@ mcp = FastMCP(
 )
 from starlette.responses import JSONResponse
 
-# ✅ NEW: UptimeRobot-এর জন্য হালকা Health Check Endpoint
+# ✅ UptimeRobot-এর জন্য হালকা Health Check Endpoint
 @mcp.custom_route("/health", methods=["GET", "HEAD"])
 async def health_check(request):
     return JSONResponse({"status": "ok", "service": "MCP Server"})
@@ -102,7 +102,28 @@ async def search_live_bd_judgements(query: str, max_results: int = 4) -> List[Di
     """Searches for recent Bangladesh High Court / Supreme Court verdicts."""
     if not query or not query.strip():
         return []
-    clean_query = f"Bangladesh Supreme Court verdict {query}".strip()
+
+    # ✅ FIX 1: Query Cleaning (Extract core keywords, remove Bengali stop words)
+    stop_words = ["এর", "সাথে", "সম্পৃক্ত", "সাম্প্রতিক", "কোনো", "রায়", "বা", "লাইভ", "কেস", "ল", "খুঁজে", "দাও", "আইন", "ধারা", "অনুচ্ছেদ"]
+    clean_q = query
+    for w in stop_words:
+        clean_q = clean_q.replace(w, "")
+    
+    # Keep it to max 8 words to prevent wide-net noisy search
+    words = clean_q.split()
+    if len(words) > 8:
+        words = words[:8]
+    clean_query = " ".join(words)
+
+    # Ensure specific legal references are prominent (e.g., Article 27)
+    if "Article" in query or "Section" in query:
+        match = re.search(r'(Article|Section)\s*\d+', query, re.IGNORECASE)
+        if match:
+            clean_query += f" {match.group(0)}"
+
+    clean_query = f"Bangladesh Supreme Court verdict {clean_query}".strip()
+    logger.info(f"[MCP Search] Formatted Query: {clean_query}")
+
     seen = set()
     merged = []
 
@@ -113,12 +134,19 @@ async def search_live_bd_judgements(query: str, max_results: int = 4) -> List[Di
             url = r.get("url") or r.get("href") or ""
             title = r.get("title") or "Legal Update"
             snippet = r.get("content") or r.get("body") or ""
+            
+            # ✅ FIX 2: Clean snippet (Remove markdown headers, newlines, and sidebar junk)
+            snippet = re.sub(r'#+\s*', '', snippet)   # remove markdown headers
+            snippet = re.sub(r'[\r\n]+', ' ', snippet).strip() # collapse newlines
+            snippet = re.sub(r'\s+', ' ', snippet)    # collapse extra spaces
+
             if not url or url in seen or not _is_allowed(url):
                 continue
             if not _looks_legal(title, snippet):
                 continue
             seen.add(url)
-            merged.append({"title": title, "snippet": snippet, "reference_url": url, "source": source_name, "tier": tier})
+            # ✅ Limit snippet length to avoid AI token overload
+            merged.append({"title": title, "snippet": snippet[:500], "reference_url": url, "source": source_name, "tier": tier})
 
     if _tavily_client:
         t1_res = await asyncio.to_thread(_tavily_search_sync, clean_query, TIER1_DOMAINS, max_results)
