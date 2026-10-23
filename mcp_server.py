@@ -103,23 +103,20 @@ async def search_live_bd_judgements(query: str, max_results: int = 4) -> List[Di
     if not query or not query.strip():
         return []
 
-    # ✅ FIX 1: Query Cleaning (Extract core keywords, remove Bengali stop words)
-    stop_words = ["এর", "সাথে", "সম্পৃক্ত", "সাম্প্রতিক", "কোনো", "রায়", "বা", "লাইভ", "কেস", "ল", "খুঁজে", "দাও", "আইন", "ধারা", "অনুচ্ছেদ"]
-    clean_q = query
-    for w in stop_words:
-        clean_q = clean_q.replace(w, "")
+    # ✅ ULTIMATE FIX: Extract ONLY English words from the messy hybrid query
+    # This guarantees we send a short, clean query to Tavily/DDGS
+    english_words = re.findall(r'[a-zA-Z0-9]+', query)
     
-    # Keep it to max 8 words to prevent wide-net noisy search
-    words = clean_q.split()
-    if len(words) > 8:
-        words = words[:8]
-    clean_query = " ".join(words)
-
-    # Ensure specific legal references are prominent (e.g., Article 27)
-    if "Article" in query or "Section" in query:
-        match = re.search(r'(Article|Section)\s*\d+', query, re.IGNORECASE)
-        if match:
-            clean_query += f" {match.group(0)}"
+    if english_words:
+        # Take only the first 8 English words to avoid token/search overload
+        clean_query = " ".join(english_words[:8])
+    else:
+        # If for some reason there are NO English words (pure Bengali fallback)
+        stop_words = ["এর", "সাথে", "সম্পৃক্ত", "সাম্প্রতিক", "কোনো", "রায়", "বা", "লাইভ", "কেস", "ল", "খুঁজে", "দাও", "আইন", "ধারা", "অনুচ্ছেদ"]
+        clean_q = query
+        for w in stop_words:
+            clean_q = clean_q.replace(w, "")
+        clean_query = " ".join(clean_q.split()[:8])
 
     clean_query = f"Bangladesh Supreme Court verdict {clean_query}".strip()
     logger.info(f"[MCP Search] Formatted Query: {clean_query}")
@@ -135,10 +132,10 @@ async def search_live_bd_judgements(query: str, max_results: int = 4) -> List[Di
             title = r.get("title") or "Legal Update"
             snippet = r.get("content") or r.get("body") or ""
             
-            # ✅ FIX 2: Clean snippet (Remove markdown headers, newlines, and sidebar junk)
-            snippet = re.sub(r'#+\s*', '', snippet)   # remove markdown headers
-            snippet = re.sub(r'[\r\n]+', ' ', snippet).strip() # collapse newlines
-            snippet = re.sub(r'\s+', ' ', snippet)    # collapse extra spaces
+            # ✅ Clean snippet (Remove markdown headers, newlines, and sidebar junk)
+            snippet = re.sub(r'#+\s*', '', snippet)   
+            snippet = re.sub(r'[\r\n]+', ' ', snippet).strip() 
+            snippet = re.sub(r'\s+', ' ', snippet)    
 
             if not url or url in seen or not _is_allowed(url):
                 continue
@@ -213,7 +210,6 @@ if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8000))
     
-    # ✅ Ekhane kono argument pass korbo na, karon FastMCP constructor e already set kora ache
     app = mcp.streamable_http_app()
     
     uvicorn.run(app, host="0.0.0.0", port=port)
