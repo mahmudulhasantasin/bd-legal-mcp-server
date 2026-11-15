@@ -36,9 +36,17 @@ security = TransportSecuritySettings(
 )
 
 # ✅ Initialize FastMCP with security settings
+# json_response=True + stateless_http=True (2026-11-15):
+# Render-to-Render proxy buffers/disconnects the SSE GET stream, so tool responses
+# delivered via "202 Accepted + SSE" never reached the backend (verified in both
+# services' logs: server processed CallToolRequest + ran Qdrant, client never got it).
+# Inline JSON responses make every call self-contained in the POST body — no SSE
+# dependency, proxy-safe. Stateless mode drops session pinning (proxy-safe too).
 mcp = FastMCP(
     "Bangladesh-Legal-MCP",
-    transport_security=security
+    transport_security=security,
+    json_response=True,
+    stateless_http=True,
 )
 from starlette.responses import JSONResponse
 
