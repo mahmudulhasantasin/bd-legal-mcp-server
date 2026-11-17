@@ -28,12 +28,14 @@ security = TransportSecuritySettings(
     enable_dns_rebinding_protection=True,
     allowed_hosts=[
         "bd-legal-mcp-server.onrender.com",
+        "bd-legal-mcp-server-6qo6.onrender.com",
         "localhost:*",
         "127.0.0.1:*",
         "0.0.0.0:*"
     ],
     allowed_origins=[
         "https://bd-legal-mcp-server.onrender.com",
+        "https://bd-legal-mcp-server-6qo6.onrender.com",
         "http://localhost:*",
         "http://127.0.0.1:*"
     ]
