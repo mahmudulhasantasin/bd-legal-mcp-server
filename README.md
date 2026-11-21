@@ -191,10 +191,23 @@ Downstream LLMs frequently make typographical errors or use Bengali script when 
 
 ## 🔌 Client Integration Guide
 
-### 1. Cursor IDE
+Anyone in the world can connect to this public MCP server in **under 1 minute** without downloading or hosting any code:
 
-Add the server to Cursor's MCP configuration (`~/.cursor/mcp.json` or Settings > MCP):
+### 1. Cursor IDE / Codex (Recommended • 30 Seconds)
 
+1. Open **Cursor** and navigate to **Settings** (`Ctrl + ,` or `Cmd + ,`) > **Features** > **MCP**.
+2. Click **"+ Add New MCP Server"**.
+3. Fill in:
+   * **Name:** `bd-legal`
+   * **Type:** `http` (or `sse`)
+   * **URL:** `https://bd-legal-mcp-server-z1ea.onrender.com/mcp`
+4. Click **Save**. A green indicator (🟢) will light up and register all 8 legal tools immediately.
+5. In Cursor Chat / Composer, query directly with `@bd-legal`:
+   ```text
+   @bd-legal search_statutes for non-compete clauses under Bangladesh Contract Act
+   ```
+
+*(Alternatively, add to your project's `.cursor/mcp.json` or `~/.cursor/mcp.json`):*
 ```json
 {
   "mcpServers": {
@@ -205,27 +218,44 @@ Add the server to Cursor's MCP configuration (`~/.cursor/mcp.json` or Settings >
 }
 ```
 
+---
+
 ### 2. Claude Desktop
 
-In Claude Desktop's `claude_desktop_config.json`:
+1. Open **Claude Desktop** on Windows or Mac.
+2. Go to **Settings** > **Developer** > click **"Edit Config"** (opens `claude_desktop_config.json`).
+3. Add the server using `mcp-remote` (or `@modelcontextprotocol/server-fetch`):
 
 ```json
 {
   "mcpServers": {
-    "bd-legal-mcp": {
+    "bd-legal": {
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-fetch",
+        "mcp-remote",
         "https://bd-legal-mcp-server-z1ea.onrender.com/mcp"
       ]
     }
   }
 }
 ```
-*(Or use an SSE/HTTP-compatible MCP forwarder directly pointing to the live URL).*
+4. Restart Claude Desktop. A **hammer (🔨) icon** will appear in the chat bar listing all 8 legal tools!
 
-### 3. LangChain / Custom Python Backend
+---
+
+### 3. Quick cURL / Terminal Smoke Test (5 Seconds)
+
+Test the live server directly from your terminal:
+```bash
+curl -s -X POST "https://bd-legal-mcp-server-z1ea.onrender.com/mcp" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_statute_by_section", "arguments": {"act_name": "The Contract Act, 1872", "section_number": "27"}}}'
+```
+
+---
+
+### 4. LangChain / Custom Python Backend
 
 Because the server runs in `stateless_http=True` and `json_response=True`, you can call MCP tools over standard HTTP POST requests:
 
@@ -249,8 +279,8 @@ async def call_mcp_tool(tool_name: str, arguments: dict):
         response.raise_for_status()
         return response.json()
 
-# Example: Verify Section 302 of Penal Code
-# result = await call_mcp_tool("verify_legal_citation", {"statute_act": "Penal Code", "cited_section": "302"})
+# Example: Verify Section 27 of The Contract Act
+# result = await call_mcp_tool("get_statute_by_section", {"act_name": "The Contract Act, 1872", "section_number": "27"})
 ```
 
 ---
