@@ -14,7 +14,7 @@ from duckduckgo_search import DDGS
 from qdrant_client import QdrantClient, models
 from tavily import TavilyClient
 
-from legal_normalizer import resolve_act_robust, get_section_variants, normalize_act
+from legal_normalizer import resolve_act_robust, get_section_variants, normalize_act, latest_amendments_for
 
 import json as _json
 import time as _time
@@ -79,11 +79,25 @@ qdrant_client = QdrantClient(
     cloud_inference=True
 )
 
-TIER1_DOMAINS = ["supremecourt.gov.bd", "bdlaws.minlaw.gov.bd", "minlaw.gov.bd", "lawjustic.gov.bd", "barcouncil.gov.bd"]
+TIER1_DOMAINS = [
+    "supremecourt.gov.bd",
+    "bdlaws.minlaw.gov.bd",
+    "minlaw.gov.bd",
+    "lawjustic.gov.bd",
+    "barcouncil.gov.bd",
+    "dpp.gov.bd",
+    "nhrc.org.bd",
+]
 TIER2_DOMAINS = ["thedailystar.net", "dhakatribune.com", "tbsnews.net", "newagebd.net"]
 ALLOWED_DOMAINS = set(TIER1_DOMAINS + TIER2_DOMAINS)
 
-LEGAL_SIGNALS = ("court", "verdict", "judgment", "ruling", "appeal", "writ", "supreme court", "section", "act", "statute", "আদালত", "রায়", "মামলা", "আইন")
+LEGAL_SIGNALS = (
+    "court", "verdict", "judgment", "judgement", "ruling", "appeal",
+    "petition", "writ", "high court", "supreme court", "appellate",
+    "section", "act", "statute", "precedent", "plaintiff", "defendant",
+    "criminal", "civil", "tribunal", "decree", "ordinance", "law",
+    "আদালত", "রায়", "মামলা", "আপিল", "ধারা", "আইন", "বিচার", "আদেশ", "আইনি",
+)
 
 def _is_allowed(href: str) -> bool:
     try:
@@ -219,7 +233,9 @@ async def search_case_law_by_topic(topic: str, extra_keywords: str = "", max_res
 def get_statute_by_section(act_name: str, section_number: str) -> Dict[str, Any]:
     """Directly retrieves the verbatim text of an exact statutory section from Qdrant."""
     act_stored = resolve_act_robust(act_name)
-    sec_variants = get_section_variants(section_number) or [section_number.strip()]
+    # Strip parenthetical amendment suffixes (e.g. "Section ১৭ (ধারা ৪৭ এর সংশোধন)")
+    clean_sec_input = re.sub(r"\([^)]{5,}\)", "", str(section_number or "")).strip()
+    sec_variants = get_section_variants(clean_sec_input) or [clean_sec_input]
 
     must_conditions = [models.FieldCondition(key="metadata.section_norm", match=models.MatchAny(any=sec_variants))]
     if act_stored:
@@ -243,7 +259,9 @@ def get_statute_by_section(act_name: str, section_number: str) -> Dict[str, Any]
             return {
                 "found": True,
                 "act": metadata.get("act", ""),
+                "act_norm": metadata.get("act_norm", ""),
                 "section": metadata.get("section", f"Section {section_number}"),
+                "section_norm": metadata.get("section_norm", ""),
                 "title": metadata.get("title", ""),
                 "verbatim_text": payload.get("text", "") or payload.get("content", ""),
                 "status": "Verified against Bangladesh Statutory Gazette"
@@ -439,6 +457,9 @@ def check_act_status(act_name: str) -> Dict[str, Any]:
             f"DO NOT cite '{raw}' — it is repealed."
             + (f" Cite '{result['replaced_by']}' instead." if result.get("replaced_by") else "")
         )
+    recent_amendments = latest_amendments_for(canonical or raw)
+    if recent_amendments:
+        result["recent_amendments"] = recent_amendments
     return result
 
 
